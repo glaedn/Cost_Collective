@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import axios from 'axios';
+import { useState } from 'react';
+import api from '../api/axios';
 import { useNavigate, Link } from 'react-router-dom';
 import { Plus, Trash, UploadCloud, Info, Link as LinkIcon } from 'lucide-react';
 
@@ -29,15 +29,11 @@ const ReceiptUpload = () => {
     e.preventDefault();
     setLoading(true);
     try {
-      const token = localStorage.getItem('token');
-
-      await axios.post('http://localhost:5000/receipts', {
+      await api.post('/receipts', {
         categoryName,
         locationName,
         imageUrl,
         lineItems
-      }, {
-        headers: { Authorization: `Bearer ${token}` }
       });
       navigate('/dashboard');
     } catch (err) {

@@ -87,6 +87,14 @@ model Validation {
   accuracyScore Float
   notes         String?
   validatedAt   DateTime @default(now())
+
+  @@unique([receiptId, validatorId])
+}
+
+model Settings {
+  id    Int    @id @default(autoincrement())
+  key   String @unique
+  value String
 }
 
 model Credit {

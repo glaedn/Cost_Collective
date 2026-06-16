@@ -66,6 +66,11 @@ router.post('/', auth, async (req, res) => {
 // Get pending receipts for validation
 router.get('/pending', auth, async (req, res) => {
   try {
+    // Ownership check (limit to admin or validator roles)
+    if (req.user.role !== 'ADMIN' && req.user.role !== 'VALIDATOR') {
+      return res.status(403).json({ error: 'Access denied' });
+    }
+
     const receipts = await prisma.receipt.findMany({
       where: { status: 'PENDING' },
       include: {

@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import axios from 'axios';
+import { useState } from 'react';
+import api from '../api/axios';
 import { Search as SearchIcon, Tag, MapPin, TrendingUp } from 'lucide-react';
 
 const PriceSearch = () => {
@@ -11,7 +11,7 @@ const PriceSearch = () => {
     e.preventDefault();
     setLoading(true);
     try {
-      const response = await axios.get(`http://localhost:5000/prices/search?q=${query}`);
+      const response = await api.get(`/prices/search?q=${query}`);
       setResults(response.data);
     } catch (err) {
       console.error(err);

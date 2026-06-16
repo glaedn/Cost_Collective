@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import axios from 'axios';
+import { useState, useEffect } from 'react';
+import api from '../api/axios';
 import { Check, X, AlertCircle } from 'lucide-react';
 
 const ValidationQueue = () => {
@@ -7,16 +7,9 @@ const ValidationQueue = () => {
   const [loading, setLoading] = useState(true);
   const [validating, setValidating] = useState(null);
 
-  useEffect(() => {
-    fetchPending();
-  }, []);
-
   const fetchPending = async () => {
     try {
-      const token = localStorage.getItem('token');
-      const response = await axios.get('http://localhost:5000/receipts/pending', {
-        headers: { Authorization: `Bearer ${token}` }
-      });
+      const response = await api.get('/receipts/pending');
       setReceipts(response.data);
     } catch (err) {
       console.error(err);
@@ -25,19 +18,20 @@ const ValidationQueue = () => {
     }
   };
 
+  useEffect(() => {
+    fetchPending();
+  }, []);
+
   const handleValidate = async (receiptId, score) => {
     setValidating(receiptId);
     try {
-      const token = localStorage.getItem('token');
-      await axios.post('http://localhost:5000/validations', {
+      await api.post('/validations', {
         receiptId,
         accuracyScore: score,
         notes: score === 1 ? 'Perfectly extracted' : 'Incorrect data'
-      }, {
-        headers: { Authorization: `Bearer ${token}` }
       });
       setReceipts(receipts.filter(r => r.id !== receiptId));
-    } catch (err) {
+    } catch {
       alert('Error submitting validation');
     } finally {
       setValidating(null);
