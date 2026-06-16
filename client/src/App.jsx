@@ -7,6 +7,7 @@ import ReceiptUpload from './pages/ReceiptUpload';
 import ValidationQueue from './pages/ValidationQueue';
 import PriceSearch from './pages/PriceSearch';
 import Dashboard from './pages/Dashboard';
+import TermsOfService from './pages/TermsOfService';
 
 const App = () => {
   return (
@@ -18,6 +19,7 @@ const App = () => {
           <Route path="upload" element={<ReceiptUpload />} />
           <Route path="validate" element={<ValidationQueue />} />
           <Route path="dashboard" element={<Dashboard />} />
+          <Route path="terms" element={<TermsOfService />} />
           <Route path="login" element={<AuthPage mode="login" />} />
           <Route path="signup" element={<AuthPage mode="signup" />} />
         </Route>
