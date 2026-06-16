@@ -1,15 +1,30 @@
 import express from 'express';
-import multer from 'multer';
 import prisma from '../lib/prisma.js';
 import auth from '../middleware/auth.js';
 
 const router = express.Router();
-const upload = multer({ dest: 'uploads/' });
+
+// Helper to validate image URL
+const isValidImageUrl = (url) => {
+  try {
+    const parsedUrl = new URL(url);
+    if (parsedUrl.protocol !== 'https:') return false;
+    if (parsedUrl.hostname === 'localhost' || parsedUrl.hostname === '127.0.0.1') return false;
+    if (url.startsWith('data:')) return false;
+    return true;
+  } catch (e) {
+    return false;
+  }
+};
 
 // Upload receipt
-router.post('/', auth, upload.single('receipt'), async (req, res) => {
+router.post('/', auth, async (req, res) => {
   try {
-    const { categoryName, locationName, lineItems } = req.body;
+    const { categoryName, locationName, lineItems, imageUrl } = req.body;
+
+    if (!imageUrl || !isValidImageUrl(imageUrl)) {
+      return res.status(400).json({ error: 'A valid HTTPS image URL is required' });
+    }
 
     // Ensure category and location exist
     let category = await prisma.category.findUnique({ where: { name: categoryName } });
@@ -25,11 +40,11 @@ router.post('/', auth, upload.single('receipt'), async (req, res) => {
     const receipt = await prisma.receipt.create({
       data: {
         userId: req.user.id,
-        imageUrl: req.file ? req.file.path : 'placeholder-url',
+        imageUrl: imageUrl,
         categoryId: category.id,
         locationId: location.id,
         lineItems: {
-          create: JSON.parse(lineItems).map(item => ({
+          create: (typeof lineItems === 'string' ? JSON.parse(lineItems) : lineItems).map(item => ({
             itemName: item.itemName,
             price: item.price,
             quantity: item.quantity,

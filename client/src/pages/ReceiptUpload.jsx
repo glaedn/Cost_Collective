@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
 import axios from 'axios';
-import { useNavigate } from 'react-router-dom';
-import { Plus, Trash, UploadCloud } from 'lucide-react';
+import { useNavigate, Link } from 'react-router-dom';
+import { Plus, Trash, UploadCloud, Info, Link as LinkIcon } from 'lucide-react';
 
 const ReceiptUpload = () => {
   const [categoryName, setCategoryName] = useState('');
   const [locationName, setLocationName] = useState('');
+  const [imageUrl, setImageUrl] = useState('');
   const [lineItems, setLineItems] = useState([{ itemName: '', price: '', quantity: 1 }]);
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
@@ -29,12 +30,13 @@ const ReceiptUpload = () => {
     setLoading(true);
     try {
       const token = localStorage.getItem('token');
-      const formData = new FormData();
-      formData.append('categoryName', categoryName);
-      formData.append('locationName', locationName);
-      formData.append('lineItems', JSON.stringify(lineItems));
 
-      await axios.post('http://localhost:5000/receipts', formData, {
+      await axios.post('http://localhost:5000/receipts', {
+        categoryName,
+        locationName,
+        imageUrl,
+        lineItems
+      }, {
         headers: { Authorization: `Bearer ${token}` }
       });
       navigate('/dashboard');
@@ -47,9 +49,55 @@ const ReceiptUpload = () => {
 
   return (
     <div className="max-w-3xl mx-auto">
-      <h2 className="text-3xl font-bold mb-8">Contribute a Receipt</h2>
+      <div className="flex justify-between items-center mb-8">
+        <h2 className="text-3xl font-bold">Contribute a Receipt</h2>
+        <div className="flex items-center text-sm text-gray-500 bg-gray-50 px-3 py-1 rounded-full border border-gray-100">
+          <Info className="w-4 h-4 mr-1.5 text-indigo-500" />
+          <span>Linked-storage model</span>
+        </div>
+      </div>
+
       <form onSubmit={handleSubmit} className="space-y-8 bg-white p-8 rounded-xl shadow-sm border border-gray-100">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        {/* Image URL Section */}
+        <div className="space-y-4">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Receipt Image URL</label>
+            <div className="relative">
+              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                <LinkIcon className="h-5 w-5 text-gray-400" />
+              </div>
+              <input
+                type="url"
+                value={imageUrl}
+                onChange={(e) => setImageUrl(e.target.value)}
+                placeholder="https://imgur.com/your-receipt.jpg"
+                className="pl-10 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 h-10 border px-3"
+                required
+              />
+            </div>
+            <p className="mt-2 text-xs text-gray-500 flex items-center">
+              <Info className="w-3 h-3 mr-1" />
+              Paste a link from Google Photos, iCloud, Imgur, or any public host.
+            </p>
+          </div>
+
+          {imageUrl && (
+            <div className="mt-4 p-4 bg-gray-50 rounded-lg border border-dashed border-gray-300">
+              <p className="text-xs font-medium text-gray-500 mb-2 uppercase tracking-wider">Preview</p>
+              <img
+                src={imageUrl}
+                alt="Receipt Preview"
+                className="max-h-64 mx-auto rounded shadow-sm"
+                onError={(e) => {
+                  e.target.onerror = null;
+                  e.target.src = 'https://placehold.co/400x200?text=Invalid+Image+URL';
+                }}
+              />
+            </div>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-4 border-t border-gray-100">
           <div>
             <label className="block text-sm font-medium text-gray-700">Category (e.g. Groceries)</label>
             <input
@@ -132,14 +180,20 @@ const ReceiptUpload = () => {
           ))}
         </div>
 
-        <button
-          type="submit"
-          disabled={loading}
-          className="w-full flex justify-center items-center gap-2 bg-indigo-600 text-white py-3 rounded-lg font-bold hover:bg-indigo-700 disabled:opacity-50 shadow-lg"
-        >
-          <UploadCloud className="w-5 h-5" />
-          {loading ? 'Processing...' : 'Submit to Collective'}
-        </button>
+        <div className="pt-6 border-t border-gray-100">
+          <p className="text-xs text-gray-500 mb-4 text-center">
+            By submitting, you agree to our <Link to="/terms" className="text-indigo-600 hover:underline">Terms of Service</Link>.
+            Linked images remain hosted by you and are not stored by Cost Collective.
+          </p>
+          <button
+            type="submit"
+            disabled={loading}
+            className="w-full flex justify-center items-center gap-2 bg-indigo-600 text-white py-3 rounded-lg font-bold hover:bg-indigo-700 disabled:opacity-50 shadow-lg"
+          >
+            <UploadCloud className="w-5 h-5" />
+            {loading ? 'Processing...' : 'Submit to Collective'}
+          </button>
+        </div>
       </form>
     </div>
   );
