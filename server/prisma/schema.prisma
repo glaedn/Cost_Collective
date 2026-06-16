@@ -1,0 +1,120 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  USER
+  VALIDATOR
+  EXPERT
+  ADMIN
+}
+
+enum ReceiptStatus {
+  PENDING
+  VALIDATED
+  REJECTED
+}
+
+enum CreditType {
+  CONTRIBUTION
+  VERIFICATION
+  EXPERT
+}
+
+model User {
+  id               Int      @id @default(autoincrement())
+  email            String   @unique
+  passwordHash     String
+  reputationScore  Int      @default(0)
+  role             Role     @default(USER)
+  createdAt        DateTime @default(now())
+
+  receipts         Receipt[]
+  validations      Validation[]
+  credits          Credit[]
+  ledger           OwnershipLedger?
+}
+
+model Receipt {
+  id           Int           @id @default(autoincrement())
+  userId       Int
+  user         User          @relation(fields: [userId], references: [id])
+  imageUrl     String
+  status       ReceiptStatus @default(PENDING)
+  categoryId   Int
+  category     Category      @relation(fields: [categoryId], references: [id])
+  locationId   Int
+  location     Location      @relation(fields: [locationId], references: [id])
+  uploadedAt   DateTime      @default(now())
+
+  lineItems    LineItem[]
+  validations  Validation[]
+}
+
+model Category {
+  id          Int      @id @default(autoincrement())
+  name        String   @unique
+  receipts    Receipt[]
+  expertNotes ExpertNote[]
+}
+
+model Location {
+  id       Int      @id @default(autoincrement())
+  name     String   @unique
+  receipts Receipt[]
+}
+
+model LineItem {
+  id         Int     @id @default(autoincrement())
+  receiptId  Int
+  receipt    Receipt @relation(fields: [receiptId], references: [id])
+  itemName   String
+  price      Decimal
+  quantity   Int
+  confidence Float
+}
+
+model Validation {
+  id            Int      @id @default(autoincrement())
+  receiptId     Int
+  receipt       Receipt  @relation(fields: [receiptId], references: [id])
+  validatorId   Int
+  validator     User     @relation(fields: [validatorId], references: [id])
+  accuracyScore Float
+  notes         String?
+  validatedAt   DateTime @default(now())
+}
+
+model Credit {
+  id         Int        @id @default(autoincrement())
+  userId     Int
+  user       User       @relation(fields: [userId], references: [id])
+  creditType CreditType
+  amount     Decimal
+  sourceId   Int // id of receipt, validation or expertNote
+  createdAt  DateTime   @default(now())
+}
+
+model OwnershipLedger {
+  id             Int      @id @default(autoincrement())
+  userId         Int      @unique
+  user           User     @relation(fields: [userId], references: [id])
+  totalCredits   Decimal
+  ownershipWeight Float
+  lastCalculated DateTime @default(now())
+}
+
+model ExpertNote {
+  id            Int      @id @default(autoincrement())
+  expertId      Int
+  categoryId    Int
+  category      Category @relation(fields: [categoryId], references: [id])
+  content       String
+  upvotes       Int      @default(0)
+  accuracyScore Float
+  createdAt     DateTime @default(now())
+}
