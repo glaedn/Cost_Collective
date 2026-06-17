@@ -1,0 +1,18 @@
+# Required Environment Variables for Server
+
+DATABASE_URL=postgresql://user:password@localhost:5432/db
+# How to set up: Create a PostgreSQL database and provide the connection string.
+
+JWT_SECRET=your_jwt_secret_here
+# How to set up: Generate a random long string for signing JWT tokens.
+
+GOOGLE_APPLICATION_CREDENTIALS=path/to/your/service-account-file.json
+# How to set up:
+# 1. Go to Google Cloud Console.
+# 2. Enable Cloud Vision API.
+# 3. Create a Service Account, download the JSON key file.
+# 4. Provide the absolute path to this file.
+
+PORT=5000
+CLIENT_URL=http://localhost:5173
+# The URL of the frontend application.

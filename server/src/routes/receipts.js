@@ -1,6 +1,7 @@
 import express from 'express';
 import prisma from '../lib/prisma.js';
 import auth from '../middleware/auth.js';
+import { analyzeReceipt } from '../lib/ocr.js';
 
 const router = express.Router();
 
@@ -20,7 +21,7 @@ const isValidImageUrl = (url) => {
 // Upload receipt
 router.post('/', auth, async (req, res) => {
   try {
-    const { categoryName, locationName, lineItems, imageUrl } = req.body;
+    const { categoryName, locationData, lineItems, imageUrl } = req.body;
 
     if (!imageUrl || !isValidImageUrl(imageUrl)) {
       return res.status(400).json({ error: 'A valid HTTPS image URL is required' });
@@ -32,10 +33,30 @@ router.post('/', auth, async (req, res) => {
       category = await prisma.category.create({ data: { name: categoryName } });
     }
 
-    let location = await prisma.location.findUnique({ where: { name: locationName } });
-    if (!location) {
-      location = await prisma.location.create({ data: { name: locationName } });
+    // Validate and Normalize location data
+    if (!locationData || !locationData.name || !locationData.city || !locationData.state || !locationData.postalCode) {
+      return res.status(400).json({ error: 'Incomplete location data provided' });
     }
+
+    const normalizedLocation = {
+      name: locationData.name.trim().toLowerCase(),
+      city: locationData.city.trim().toLowerCase(),
+      state: locationData.state.trim().toUpperCase(),
+      country: (locationData.country || 'USA').trim().toUpperCase(),
+      postalCode: locationData.postalCode.trim(),
+    };
+
+    let location = await prisma.location.findUnique({
+      where: {
+        name_city_state_country_postalCode: normalizedLocation
+      }
+    });
+
+    if (!location) {
+      location = await prisma.location.create({ data: normalizedLocation });
+    }
+
+    const items = typeof lineItems === 'string' ? JSON.parse(lineItems) : lineItems;
 
     const receipt = await prisma.receipt.create({
       data: {
@@ -44,11 +65,11 @@ router.post('/', auth, async (req, res) => {
         categoryId: category.id,
         locationId: location.id,
         lineItems: {
-          create: (typeof lineItems === 'string' ? JSON.parse(lineItems) : lineItems).map(item => ({
+          create: items.map(item => ({
             itemName: item.itemName,
             price: item.price,
-            quantity: item.quantity,
-            confidence: item.confidence || 1.0,
+            quantity: parseInt(item.quantity) || 1,
+            confidence: parseFloat(item.confidence) || 1.0,
           })),
         },
       },
@@ -80,6 +101,21 @@ router.get('/pending', auth, async (req, res) => {
       },
     });
     res.json(receipts);
+  } catch (error) {
+    res.status(400).json({ error: error.message });
+  }
+});
+
+// Analyze receipt image URL
+router.post('/analyze', auth, async (req, res) => {
+  try {
+    const { imageUrl } = req.body;
+    if (!imageUrl || !isValidImageUrl(imageUrl)) {
+      return res.status(400).json({ error: 'A valid HTTPS image URL is required' });
+    }
+
+    const lineItems = await analyzeReceipt(imageUrl);
+    res.json({ lineItems });
   } catch (error) {
     res.status(400).json({ error: error.message });
   }

@@ -2,14 +2,60 @@ import { useState } from 'react';
 import api from '../api/axios';
 import { useNavigate, Link } from 'react-router-dom';
 import { Plus, Trash, UploadCloud, Info, Link as LinkIcon } from 'lucide-react';
+import GooglePlacesAutocomplete, { geocodeByPlaceId } from 'react-google-places-autocomplete';
 
 const ReceiptUpload = () => {
   const [categoryName, setCategoryName] = useState('');
-  const [locationName, setLocationName] = useState('');
+  const [locationData, setLocationData] = useState({
+    name: '',
+    city: '',
+    state: '',
+    postalCode: '',
+  });
+  const [selectedPlace, setSelectedPlace] = useState(null);
   const [imageUrl, setImageUrl] = useState('');
   const [lineItems, setLineItems] = useState([{ itemName: '', price: '', quantity: 1 }]);
   const [loading, setLoading] = useState(false);
+  const [analyzing, setAnalyzing] = useState(false);
   const navigate = useNavigate();
+
+  const handleAnalyze = async () => {
+    if (!imageUrl) return;
+    setAnalyzing(true);
+    try {
+      const response = await api.post('/receipts/analyze', { imageUrl });
+      setLineItems(response.data.lineItems);
+    } catch (err) {
+      console.error('OCR failed:', err);
+    } finally {
+      setAnalyzing(false);
+    }
+  };
+
+  const handlePlaceSelect = async (place) => {
+    setSelectedPlace(place);
+    if (!place) return;
+
+    try {
+      const results = await geocodeByPlaceId(place.value.place_id);
+      const addressComponents = results[0].address_components;
+
+      const getComponent = (type) =>
+        addressComponents.find(c => c.types.includes(type))?.long_name || '';
+
+      const getShortComponent = (type) =>
+        addressComponents.find(c => c.types.includes(type))?.short_name || '';
+
+      setLocationData({
+        name: place.label.split(',')[0], // Use the first part of the label as store name
+        city: getComponent('locality'),
+        state: getShortComponent('administrative_area_level_1'),
+        postalCode: getComponent('postal_code'),
+      });
+    } catch (err) {
+      console.error('Error fetching place details:', err);
+    }
+  };
 
   const handleAddItem = () => {
     setLineItems([...lineItems, { itemName: '', price: '', quantity: 1 }]);
@@ -31,7 +77,7 @@ const ReceiptUpload = () => {
     try {
       await api.post('/receipts', {
         categoryName,
-        locationName,
+        locationData,
         imageUrl,
         lineItems
       });
@@ -79,7 +125,17 @@ const ReceiptUpload = () => {
 
           {imageUrl && (
             <div className="mt-4 p-4 bg-gray-50 rounded-lg border border-dashed border-gray-300">
-              <p className="text-xs font-medium text-gray-500 mb-2 uppercase tracking-wider">Preview</p>
+              <div className="flex justify-between items-center mb-2">
+                <p className="text-xs font-medium text-gray-500 uppercase tracking-wider">Preview</p>
+                <button
+                  type="button"
+                  onClick={handleAnalyze}
+                  disabled={analyzing}
+                  className="text-xs bg-indigo-600 text-white px-3 py-1 rounded-md hover:bg-indigo-700 disabled:opacity-50 flex items-center gap-1"
+                >
+                  {analyzing ? 'Analyzing...' : 'Auto-fill from image'}
+                </button>
+              </div>
               <img
                 src={imageUrl}
                 alt="Receipt Preview"
@@ -93,26 +149,83 @@ const ReceiptUpload = () => {
           )}
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-4 border-t border-gray-100">
-          <div>
-            <label className="block text-sm font-medium text-gray-700">Category (e.g. Groceries)</label>
-            <input
-              type="text"
-              value={categoryName}
-              onChange={(e) => setCategoryName(e.target.value)}
-              className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 h-10 border px-3"
-              required
-            />
+        <div className="pt-4 border-t border-gray-100">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+            <div>
+              <label className="block text-sm font-medium text-gray-700">Category (e.g. Groceries)</label>
+              <input
+                type="text"
+                value={categoryName}
+                onChange={(e) => setCategoryName(e.target.value)}
+                className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 h-10 border px-3"
+                required
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Search Store Location</label>
+              <GooglePlacesAutocomplete
+                apiKey={import.meta.env.VITE_GOOGLE_MAPS_API_KEY}
+                selectProps={{
+                  value: selectedPlace,
+                  onChange: handlePlaceSelect,
+                  placeholder: 'Search Walmart, Starbucks...',
+                  isClearable: true,
+                  className: 'react-google-places-autocomplete-container'
+                }}
+              />
+            </div>
           </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700">Location (e.g. Walmart)</label>
-            <input
-              type="text"
-              value={locationName}
-              onChange={(e) => setLocationName(e.target.value)}
-              className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 h-10 border px-3"
-              required
-            />
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+            <div>
+              <label className="block text-sm font-medium text-gray-700">Store / Chain Name (Confirmed)</label>
+              <input
+                type="text"
+                value={locationData.name}
+                onChange={(e) => setLocationData({ ...locationData, name: e.target.value })}
+                placeholder="Walmart"
+                className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 h-10 border px-3"
+                required
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700">City</label>
+              <input
+                type="text"
+                value={locationData.city}
+                onChange={(e) => setLocationData({ ...locationData, city: e.target.value })}
+                placeholder="New York"
+                className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 h-10 border px-3"
+                required
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700">State (2-letter)</label>
+              <input
+                type="text"
+                maxLength="2"
+                value={locationData.state}
+                onChange={(e) => setLocationData({ ...locationData, state: e.target.value.toUpperCase() })}
+                placeholder="NY"
+                className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 h-10 border px-3"
+                required
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700">Postal Code</label>
+              <input
+                type="text"
+                value={locationData.postalCode}
+                onChange={(e) => setLocationData({ ...locationData, postalCode: e.target.value })}
+                placeholder="10001"
+                className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 h-10 border px-3"
+                required
+              />
+            </div>
           </div>
         </div>
 
