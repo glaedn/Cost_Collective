@@ -5,6 +5,17 @@ import { analyzeReceipt } from '../lib/ocr.js';
 
 const router = express.Router();
 
+const CANONICAL_CATEGORIES = [
+  'Groceries',
+  'Electronics',
+  'Gas & Fuel',
+  'Restaurants',
+  'Healthcare',
+  'Household',
+  'Clothing',
+  'Other'
+];
+
 // Helper to validate image URL
 const isValidImageUrl = (url) => {
   try {
@@ -21,16 +32,26 @@ const isValidImageUrl = (url) => {
 // Upload receipt
 router.post('/', auth, async (req, res) => {
   try {
-    const { categoryName, locationData, lineItems, imageUrl } = req.body;
+    const { categoryName, subcategoryName, locationData, lineItems, imageUrl } = req.body;
 
     if (!imageUrl || !isValidImageUrl(imageUrl)) {
       return res.status(400).json({ error: 'A valid HTTPS image URL is required' });
+    }
+
+    // Enforce Category Taxonomy
+    if (!CANONICAL_CATEGORIES.includes(categoryName)) {
+      return res.status(400).json({ error: `Invalid category. Must be one of: ${CANONICAL_CATEGORIES.join(', ')}` });
     }
 
     // Ensure category and location exist
     let category = await prisma.category.findUnique({ where: { name: categoryName } });
     if (!category) {
       category = await prisma.category.create({ data: { name: categoryName } });
+    }
+
+    // Optional subcategory validation
+    if (subcategoryName && !category.subcategories.includes(subcategoryName)) {
+      return res.status(400).json({ error: `Invalid subcategory for ${categoryName}` });
     }
 
     // Validate and Normalize location data
@@ -63,6 +84,7 @@ router.post('/', auth, async (req, res) => {
         userId: req.user.id,
         imageUrl: imageUrl,
         categoryId: category.id,
+        subcategoryName: subcategoryName,
         locationId: location.id,
         lineItems: {
           create: items.map(item => ({
@@ -95,12 +117,24 @@ router.get('/pending', auth, async (req, res) => {
     const receipts = await prisma.receipt.findMany({
       where: { status: 'PENDING' },
       include: {
-        lineItems: true,
+        lineItems: {
+          include: { disputes: { where: { status: 'OPEN' } } }
+        },
         category: true,
         location: true,
       },
     });
-    res.json(receipts);
+
+    // Sort by priority: receipts with disputed line items first
+    const sortedReceipts = receipts.sort((a, b) => {
+      const aHasDispute = a.lineItems.some(li => li.disputes.length > 0);
+      const bHasDispute = b.lineItems.some(li => li.disputes.length > 0);
+      if (aHasDispute && !bHasDispute) return -1;
+      if (!aHasDispute && bHasDispute) return 1;
+      return 0;
+    });
+
+    res.json(sortedReceipts);
   } catch (error) {
     res.status(400).json({ error: error.message });
   }

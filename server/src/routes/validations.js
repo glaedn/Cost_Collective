@@ -42,24 +42,27 @@ router.post('/', auth, async (req, res) => {
       throw dbError;
     }
 
-    // 3. Quorum logic
+    // 3. Quorum logic (Weighted by Reputation)
     if (parsedScore >= 0.8) {
-      // Count total valid validations for this receipt
-      const validValidationsCount = await prisma.validation.count({
+      // Sum reputation of all high-accuracy validators for this receipt
+      const validValidations = await prisma.validation.findMany({
         where: {
           receiptId: parsedReceiptId,
           accuracyScore: { gte: 0.8 },
         },
+        include: { validator: true }
       });
 
-      // Fetch MIN_QUORUM from settings
+      const totalReputationWeight = validValidations.reduce((sum, v) => sum + v.validator.reputationScore, 0);
+
+      // Fetch MIN_REPUTATION_QUORUM from settings
       const quorumSetting = await prisma.settings.findUnique({
-        where: { key: 'MIN_QUORUM' },
+        where: { key: 'MIN_REPUTATION_QUORUM' },
       });
-      const minQuorum = parseInt(quorumSetting?.value || '3');
+      const minRepQuorum = parseFloat(quorumSetting?.value || '3.0');
 
-      // Only mark VALIDATED and issue credits if quorum met
-      if (validValidationsCount >= minQuorum) {
+      // Only mark VALIDATED and issue credits if reputation weight met
+      if (totalReputationWeight >= minRepQuorum) {
         await prisma.receipt.update({
           where: { id: parsedReceiptId },
           data: { status: 'VALIDATED' },
@@ -83,6 +86,50 @@ router.post('/', auth, async (req, res) => {
               sourceId: receipt.id,
             },
           });
+        }
+
+        // Reputation Adjustment for matching quorum outcome
+        const allValidations = await prisma.validation.findMany({
+          where: { receiptId: parsedReceiptId },
+          include: { validator: { include: { expertNotes: true } } }
+        });
+
+        for (const v of allValidations) {
+          let adjustment = 0;
+          if (v.accuracyScore >= 0.8) {
+            adjustment = 0.1;
+            // Expertise integration
+            if (v.validator.role === 'EXPERT' || v.validator.role === 'ADMIN') {
+              const avgExpertScore = v.validator.expertNotes.length
+                ? v.validator.expertNotes.reduce((s, n) => s + n.accuracyScore, 0) / v.validator.expertNotes.length
+                : 0;
+              adjustment += avgExpertScore / 10;
+            }
+          } else if (v.accuracyScore < 0.5) {
+            adjustment = -0.2;
+          }
+
+          if (adjustment !== 0) {
+            await prisma.user.update({
+              where: { id: v.validatorId },
+              data: {
+                reputationScore: {
+                  increment: adjustment,
+                }
+              }
+            });
+
+            // Post-update boundary check to keep it within 0.1 - 5.0
+            const updatedUser = await prisma.user.findUnique({ where: { id: v.validatorId } });
+            if (updatedUser.reputationScore > 5.0 || updatedUser.reputationScore < 0.1) {
+              await prisma.user.update({
+                where: { id: v.validatorId },
+                data: {
+                  reputationScore: Math.min(5.0, Math.max(0.1, updatedUser.reputationScore))
+                }
+              });
+            }
+          }
         }
       }
 

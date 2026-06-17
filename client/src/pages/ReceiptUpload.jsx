@@ -4,8 +4,20 @@ import { useNavigate, Link } from 'react-router-dom';
 import { Plus, Trash, UploadCloud, Info, Link as LinkIcon } from 'lucide-react';
 import GooglePlacesAutocomplete, { geocodeByPlaceId } from 'react-google-places-autocomplete';
 
+const CATEGORIES = [
+  { name: 'Groceries', subcategories: ['Produce', 'Dairy', 'Meat', 'Bakery', 'Beverages', 'Frozen', 'Pantry'] },
+  { name: 'Electronics', subcategories: ['Computers', 'Phones', 'Audio', 'Video', 'Gaming'] },
+  { name: 'Gas & Fuel', subcategories: ['Regular', 'Premium', 'Diesel', 'Electric'] },
+  { name: 'Restaurants', subcategories: ['Fast Food', 'Casual', 'Fine Dining', 'Cafe'] },
+  { name: 'Healthcare', subcategories: ['Pharmacy', 'Personal Care', 'Supplements'] },
+  { name: 'Household', subcategories: ['Cleaning', 'Supplies', 'Decor', 'Kitchen'] },
+  { name: 'Clothing', subcategories: ['Mens', 'Womens', 'Kids', 'Accessories'] },
+  { name: 'Other', subcategories: [] }
+];
+
 const ReceiptUpload = () => {
-  const [categoryName, setCategoryName] = useState('');
+  const [categoryName, setCategoryName] = useState(CATEGORIES[0].name);
+  const [subcategoryName, setSubcategoryName] = useState('');
   const [locationData, setLocationData] = useState({
     name: '',
     city: '',
@@ -77,6 +89,7 @@ const ReceiptUpload = () => {
     try {
       await api.post('/receipts', {
         categoryName,
+        subcategoryName,
         locationData,
         imageUrl,
         lineItems
@@ -152,14 +165,33 @@ const ReceiptUpload = () => {
         <div className="pt-4 border-t border-gray-100">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
             <div>
-              <label className="block text-sm font-medium text-gray-700">Category (e.g. Groceries)</label>
-              <input
-                type="text"
+              <label className="block text-sm font-medium text-gray-700 mb-1">Category</label>
+              <select
                 value={categoryName}
-                onChange={(e) => setCategoryName(e.target.value)}
-                className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 h-10 border px-3"
+                onChange={(e) => {
+                    setCategoryName(e.target.value);
+                    setSubcategoryName('');
+                }}
+                className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 h-10 border px-3 bg-white"
                 required
-              />
+              >
+                {CATEGORIES.map(cat => (
+                  <option key={cat.name} value={cat.name}>{cat.name}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Subcategory (Optional)</label>
+              <select
+                value={subcategoryName}
+                onChange={(e) => setSubcategoryName(e.target.value)}
+                className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 h-10 border px-3 bg-white"
+              >
+                <option value="">Select a subcategory</option>
+                {CATEGORIES.find(c => c.name === categoryName)?.subcategories.map(sub => (
+                  <option key={sub} value={sub}>{sub}</option>
+                ))}
+              </select>
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Search Store Location</label>
