@@ -63,9 +63,15 @@ model Category {
 }
 
 model Location {
-  id       Int      @id @default(autoincrement())
-  name     String   @unique
-  receipts Receipt[]
+  id         Int      @id @default(autoincrement())
+  name       String   // e.g. "Walmart" (the chain name)
+  city       String
+  state      String
+  country    String   @default("USA")
+  postalCode String
+  receipts   Receipt[]
+
+  @@unique([name, city, state, country, postalCode])
 }
 
 model LineItem {

@@ -4,6 +4,8 @@ import { Search as SearchIcon, Tag, MapPin, TrendingUp } from 'lucide-react';
 
 const PriceSearch = () => {
   const [query, setQuery] = useState('');
+  const [city, setCity] = useState('');
+  const [state, setState] = useState('');
   const [results, setResults] = useState([]);
   const [loading, setLoading] = useState(false);
 
@@ -11,7 +13,10 @@ const PriceSearch = () => {
     e.preventDefault();
     setLoading(true);
     try {
-      const response = await api.get(`/prices/search?q=${query}`);
+      let url = `/prices/search?q=${query}`;
+      if (city) url += `&city=${city}`;
+      if (state) url += `&state=${state}`;
+      const response = await api.get(url);
       setResults(response.data);
     } catch (err) {
       console.error(err);
@@ -25,23 +30,48 @@ const PriceSearch = () => {
       <div className="mb-12 text-center">
         <h2 className="text-4xl font-bold mb-4">Find Fair Prices</h2>
         <p className="text-gray-600">Search thousands of crowdsourced price records from the collective.</p>
-        <form onSubmit={handleSearch} className="mt-8 flex max-w-2xl mx-auto">
-          <div className="relative flex-1">
-            <SearchIcon className="absolute left-3 top-3 text-gray-400 w-5 h-5" />
-            <input
-              type="text"
-              placeholder="Search for an item (e.g. Milk, iPhone, Coffee)..."
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-l-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none"
-            />
+        <form onSubmit={handleSearch} className="mt-8 max-w-3xl mx-auto space-y-4">
+          <div className="flex">
+            <div className="relative flex-1">
+              <SearchIcon className="absolute left-3 top-3 text-gray-400 w-5 h-5" />
+              <input
+                type="text"
+                placeholder="Search for an item (e.g. Milk, iPhone, Coffee)..."
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-l-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none"
+              />
+            </div>
+            <button
+              type="submit"
+              className="bg-indigo-600 text-white px-8 py-3 rounded-r-lg font-semibold hover:bg-indigo-700 transition"
+            >
+              Search
+            </button>
           </div>
-          <button
-            type="submit"
-            className="bg-indigo-600 text-white px-8 py-3 rounded-r-lg font-semibold hover:bg-indigo-700 transition"
-          >
-            Search
-          </button>
+
+          <div className="flex gap-4">
+            <div className="flex-1 relative">
+              <MapPin className="absolute left-3 top-2.5 text-gray-400 w-4 h-4" />
+              <input
+                type="text"
+                placeholder="City (e.g. Boston)"
+                value={city}
+                onChange={(e) => setCity(e.target.value)}
+                className="w-full pl-9 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none text-sm"
+              />
+            </div>
+            <div className="w-32">
+              <input
+                type="text"
+                placeholder="State (NY)"
+                maxLength="2"
+                value={state}
+                onChange={(e) => setState(e.target.value.toUpperCase())}
+                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none text-sm"
+              />
+            </div>
+          </div>
         </form>
       </div>
 
@@ -58,7 +88,7 @@ const PriceSearch = () => {
               <div className="space-y-2 text-sm text-gray-500">
                 <div className="flex items-center gap-2">
                   <MapPin className="w-4 h-4" />
-                  <span>{item.receipt.location.name}</span>
+                  <span>{item.receipt.location.name} - {item.receipt.location.city}, {item.receipt.location.state}</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <Tag className="w-4 h-4" />

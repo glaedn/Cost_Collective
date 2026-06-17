@@ -6,12 +6,23 @@ const router = express.Router();
 // Search prices
 router.get('/search', async (req, res) => {
   try {
-    const { q } = req.query;
+    const { q, city, state } = req.query;
+
+    const whereClause = {
+      itemName: { contains: q, mode: 'insensitive' },
+      receipt: {
+        status: 'VALIDATED'
+      }
+    };
+
+    if (city || state) {
+      whereClause.receipt.location = {};
+      if (city) whereClause.receipt.location.city = { contains: city, mode: 'insensitive' };
+      if (state) whereClause.receipt.location.state = { equals: state.toUpperCase() };
+    }
+
     const lineItems = await prisma.lineItem.findMany({
-      where: {
-        itemName: { contains: q, mode: 'insensitive' },
-        receipt: { status: 'VALIDATED' }
-      },
+      where: whereClause,
       include: {
         receipt: {
           include: {

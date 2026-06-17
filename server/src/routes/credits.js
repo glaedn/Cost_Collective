@@ -20,6 +20,46 @@ router.get('/user', auth, async (req, res) => {
   }
 });
 
+// Get credit summary and ownership share
+router.get('/summary', auth, async (req, res) => {
+  try {
+    const userId = req.user.id;
+
+    // Get user's total credits
+    const userCreditsAggregate = await prisma.credit.aggregate({
+      where: { userId },
+      _sum: { amount: true }
+    });
+    const userTotalCredits = parseFloat(userCreditsAggregate._sum.amount || 0);
+
+    // Get global total credits
+    const globalCreditsAggregate = await prisma.credit.aggregate({
+      _sum: { amount: true }
+    });
+    const globalTotalCredits = parseFloat(globalCreditsAggregate._sum.amount || 0);
+
+    // Calculate ownership percentage
+    const ownershipPercent = globalTotalCredits > 0
+      ? (userTotalCredits / globalTotalCredits) * 100
+      : 0;
+
+    // Determine tier
+    let tier = 'Observer';
+    if (userTotalCredits >= 2000) tier = 'Founding Member';
+    else if (userTotalCredits >= 500) tier = 'Steward';
+    else if (userTotalCredits >= 100) tier = 'Contributor';
+
+    res.json({
+      userTotalCredits,
+      globalTotalCredits,
+      ownershipPercent: parseFloat(ownershipPercent.toFixed(4)),
+      tier
+    });
+  } catch (error) {
+    res.status(400).json({ error: error.message });
+  }
+});
+
 // Nightly/Triggered job to recalculate ownership weights
 router.post('/recalculate-ownership', async (req, res) => {
   try {
