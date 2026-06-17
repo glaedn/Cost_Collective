@@ -1,4 +1,4 @@
-import React from 'react';
+import 'react';
 import { Shield, Info, Link as LinkIcon, Lock } from 'lucide-react';
 
 const TermsOfService = () => {

@@ -1,15 +1,15 @@
-import React from 'react';
+import 'react';
 import { Link, useNavigate, Outlet } from 'react-router-dom';
 import { Search, Upload, CheckCircle, User, BarChart2, LogOut } from 'lucide-react';
 import { motion } from 'framer-motion';
+import { useAuth } from '../context/AuthContext';
 
 const Layout = () => {
   const navigate = useNavigate();
-  const token = localStorage.getItem('token');
+  const { user, logout } = useAuth();
 
-  const logout = () => {
-    localStorage.removeItem('token');
-    localStorage.removeItem('user');
+  const handleLogout = async () => {
+    await logout();
     navigate('/login');
   };
 
@@ -42,12 +42,12 @@ const Layout = () => {
               </div>
             </div>
             <div className="flex items-center gap-6">
-              {token ? (
+              {user ? (
                 <>
                   <Link to="/dashboard" className="text-slate-500 hover:text-indigo-600 transition-colors p-2 hover:bg-slate-100 rounded-full">
                     <User className="w-6 h-6" />
                   </Link>
-                  <button onClick={logout} className="text-slate-500 hover:text-red-600 transition-colors p-2 hover:bg-red-50 rounded-full">
+                  <button onClick={handleLogout} className="text-slate-500 hover:text-red-600 transition-colors p-2 hover:bg-red-50 rounded-full">
                     <LogOut className="w-6 h-6" />
                   </button>
                 </>
