@@ -28,7 +28,7 @@ A contribution-owned open price index. Cost Collective is a crowdsourced price t
 
 1. **Clone the repository**:
    ```bash
-   git clone https://github.com/your-repo/cost-collective.git
+   git clone https://github.com/glaedn/cost_collective.git
    cd cost-collective
    ```
 
