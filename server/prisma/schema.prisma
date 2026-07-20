@@ -25,11 +25,24 @@ enum CreditType {
   EXPERT
 }
 
+enum DisputeReason {
+  WRONG_PRICE
+  WRONG_ITEM
+  STALE
+  OTHER
+}
+
+enum DisputeStatus {
+  OPEN
+  UPHELD
+  REJECTED
+}
+
 model User {
   id               Int      @id @default(autoincrement())
   email            String   @unique
   passwordHash     String
-  reputationScore  Int      @default(0)
+  reputationScore  Float    @default(1.0)
   role             Role     @default(USER)
   createdAt        DateTime @default(now())
 
@@ -37,29 +50,33 @@ model User {
   validations      Validation[]
   credits          Credit[]
   ledger           OwnershipLedger?
+  disputes         Dispute[]
+  expertNotes      ExpertNote[] @relation("UserExpertNotes")
 }
 
 model Receipt {
-  id           Int           @id @default(autoincrement())
-  userId       Int
-  user         User          @relation(fields: [userId], references: [id])
-  imageUrl     String
-  status       ReceiptStatus @default(PENDING)
-  categoryId   Int
-  category     Category      @relation(fields: [categoryId], references: [id])
-  locationId   Int
-  location     Location      @relation(fields: [locationId], references: [id])
-  uploadedAt   DateTime      @default(now())
+  id              Int           @id @default(autoincrement())
+  userId          Int
+  user            User          @relation(fields: [userId], references: [id])
+  imageUrl        String
+  status          ReceiptStatus @default(PENDING)
+  categoryId      Int
+  category        Category      @relation(fields: [categoryId], references: [id])
+  subcategoryName String?
+  locationId      Int
+  location        Location      @relation(fields: [locationId], references: [id])
+  uploadedAt      DateTime      @default(now())
 
   lineItems    LineItem[]
   validations  Validation[]
 }
 
 model Category {
-  id          Int      @id @default(autoincrement())
-  name        String   @unique
-  receipts    Receipt[]
-  expertNotes ExpertNote[]
+  id             Int      @id @default(autoincrement())
+  name           String   @unique
+  subcategories  String[] @default([])
+  receipts       Receipt[]
+  expertNotes    ExpertNote[]
 }
 
 model Location {
@@ -82,6 +99,7 @@ model LineItem {
   price      Decimal
   quantity   Int
   confidence Float
+  disputes   Dispute[]
 }
 
 model Validation {
@@ -125,10 +143,22 @@ model OwnershipLedger {
 model ExpertNote {
   id            Int      @id @default(autoincrement())
   expertId      Int
+  expert        User     @relation("UserExpertNotes", fields: [expertId], references: [id])
   categoryId    Int
   category      Category @relation(fields: [categoryId], references: [id])
   content       String
   upvotes       Int      @default(0)
   accuracyScore Float
   createdAt     DateTime @default(now())
+}
+
+model Dispute {
+  id          Int           @id @default(autoincrement())
+  userId      Int
+  user        User          @relation(fields: [userId], references: [id])
+  lineItemId  Int
+  lineItem    LineItem      @relation(fields: [lineItemId], references: [id])
+  reason      DisputeReason
+  status      DisputeStatus @default(OPEN)
+  createdAt   DateTime      @default(now())
 }
