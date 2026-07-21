@@ -1,53 +1,87 @@
 import vision from '@google-cloud/vision';
 import dotenv from 'dotenv';
+import { createWorker } from 'tesseract.js';
+import path from 'path';
+import { fileURLToPath } from 'url';
 
 dotenv.config();
 
-// Google Vision client
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
 const client = new vision.ImageAnnotatorClient({
   keyFilename: process.env.GOOGLE_APPLICATION_CREDENTIALS,
 });
 
-/**
- * Real OCR Service using Google Vision API
- * Extracts text from an image URL and attempts to structure it into line items.
- */
 export const analyzeReceipt = async (imageUrl) => {
   try {
-    const [result] = await client.textDetection(imageUrl);
-    const annotations = result.textAnnotations;
+    let text = null;
 
-    if (!annotations || annotations.length === 0) {
-      return [];
+    // Try Google Vision first
+    try {
+      if (process.env.GOOGLE_APPLICATION_CREDENTIALS) {
+        const [result] = await client.textDetection(imageUrl);
+        const annotations = result?.textAnnotations;
+
+        if (annotations && annotations.length > 0) {
+          text = annotations[0].description;
+        }
+      }
+    } catch (err) {
+      console.error('Google Vision OCR Error:', err);
     }
 
-    const fullText = annotations[0].description;
-    const lines = fullText.split('\n');
+    // Fallback to Tesseract if Vision failed
+    if (!text) {
+      console.log(`Falling back to Tesseract OCR for ${imageUrl}`);
 
-    // Heuristic: look for lines that contain prices
-    const lineItems = [];
-    const priceRegex = /(\d+\.\d{2})/;
+      const ocrDataPath = path.resolve(__dirname, '..', '..', 'ocr-data');
+      const cachePath = path.resolve(__dirname, '..', '..');
 
-    for (const line of lines) {
-      const match = line.match(priceRegex);
-      if (match) {
-        const price = parseFloat(match[1]);
-        // Extract itemName by removing the price and trimming
-        const itemName = line.replace(priceRegex, '').trim() || 'Unidentified Item';
+      const worker = await createWorker('eng', 1, {
+        langPath: ocrDataPath,
+        cachePath: cachePath,
+        gzip: false,
+      });
 
-        lineItems.push({
-          itemName,
-          price,
-          quantity: 1, // Defaulting to 1 as quantity is hard to parse reliably without custom models
-          confidence: 0.9 // Default confidence for found items
-        });
+      try {
+        const result = await worker.recognize(imageUrl);
+        text = result?.data?.text || null;
+      } finally {
+        await worker.terminate();
+      }
+
+      if (!text) {
+        console.log('No text detected by Tesseract OCR.');
+        return [];
       }
     }
 
+    // Parse text into line items
+    const lines = text.split('\n');
+    const priceRegex = /(\d+\.\d{2})/;
+    const lineItems = [];
+
+    for (const line of lines) {
+      const match = line.match(priceRegex);
+      if (!match) continue;
+
+      const price = parseFloat(match[1]);
+      const itemName = line.replace(priceRegex, '').replace(/[$,]/g, '').trim() || 'Unidentified Item';
+
+      lineItems.push({
+        itemName,
+        price,
+        quantity: 1,
+        confidence: 0.85,
+      });
+    }
+
+    console.log(`OCR parsing completed. Extracted ${lineItems.length} line items.`);
     return lineItems;
+
   } catch (error) {
-    console.error('Google Vision OCR Error:', error);
-    // Fallback to empty if API fails or credentials missing
+    console.error('OCR Service Error:', error);
     return [];
   }
 };

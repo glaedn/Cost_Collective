@@ -1,20 +1,38 @@
 import express from 'express';
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
+import { rateLimit } from 'express-rate-limit';
+import validator from 'validator';
 import prisma from '../lib/prisma.js';
 
 const router = express.Router();
 
-router.post('/signup', async (req, res) => {
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 50,
+  message: { error: 'Too many authentication attempts. Try again later.' },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+// SIGNUP
+router.post('/signup', authLimiter, async (req, res) => {
   try {
-    const { email, password } = req.body;
+    let { email, password } = req.body;
+
+    if (!email || !password) {
+      return res.status(400).json({ error: 'Email and password are required' });
+    }
+
+    email = validator.normalizeEmail(validator.trim(email)) || email;
+    if (!validator.isEmail(email)) {
+      return res.status(400).json({ error: 'Invalid email format' });
+    }
+
     const passwordHash = await bcrypt.hash(password, 10);
 
     const user = await prisma.user.create({
-      data: {
-        email,
-        passwordHash,
-      },
+      data: { email, passwordHash },
     });
 
     const token = jwt.sign({ id: user.id, role: user.role }, process.env.JWT_SECRET, { expiresIn: '7d' });
@@ -26,17 +44,29 @@ router.post('/signup', async (req, res) => {
       maxAge: 7 * 24 * 60 * 60 * 1000 // 7 days
     });
 
-    res.status(201).json({ user: { id: user.id, email: user.email, role: user.role } });
+    return res.status(201).json({ user: { id: user.id, email: user.email, role: user.role } });
+
   } catch (error) {
-    res.status(400).json({ error: error.message });
+    console.error('Signup Error:', error);
+    return res.status(400).json({ error: error.message });
   }
 });
 
-router.post('/login', async (req, res) => {
+// LOGIN
+router.post('/login', authLimiter, async (req, res) => {
   try {
-    const { email, password } = req.body;
-    const user = await prisma.user.findUnique({ where: { email } });
+    let { email, password } = req.body;
 
+    if (!email || !password) {
+      return res.status(400).json({ error: 'Email and password are required' });
+    }
+
+    email = validator.normalizeEmail(validator.trim(email)) || email;
+    if (!validator.isEmail(email)) {
+      return res.status(400).json({ error: 'Invalid email format' });
+    }
+
+    const user = await prisma.user.findUnique({ where: { email } });
     if (!user || !(await bcrypt.compare(password, user.passwordHash))) {
       return res.status(401).json({ error: 'Invalid credentials' });
     }
@@ -50,9 +80,11 @@ router.post('/login', async (req, res) => {
       maxAge: 7 * 24 * 60 * 60 * 1000 // 7 days
     });
 
-    res.json({ user: { id: user.id, email: user.email, role: user.role } });
+    return res.json({ user: { id: user.id, email: user.email, role: user.role } });
+
   } catch (error) {
-    res.status(400).json({ error: error.message });
+    console.error('Login Error:', error);
+    return res.status(400).json({ error: error.message });
   }
 });
 
