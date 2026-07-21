@@ -52,6 +52,10 @@ model User {
   ledger           OwnershipLedger?
   disputes         Dispute[]
   expertNotes      ExpertNote[] @relation("UserExpertNotes")
+  apiKeys          ApiKey[]
+  pushTokens       PushToken[]
+  groupMemberships GroupMember[]
+  priceAlerts      PriceAlert[]
 }
 
 model Receipt {
@@ -83,7 +87,7 @@ model Location {
   id         Int      @id @default(autoincrement())
   name       String   // e.g. "Walmart" (the chain name)
   city       String
-  state      String
+  state       String
   country    String   @default("USA")
   postalCode String
   receipts   Receipt[]
@@ -161,4 +165,55 @@ model Dispute {
   reason      DisputeReason
   status      DisputeStatus @default(OPEN)
   createdAt   DateTime      @default(now())
+}
+
+model ApiKey {
+  id         Int       @id @default(autoincrement())
+  key        String    @unique
+  userId     Int
+  user       User      @relation(fields: [userId], references: [id])
+  tier       String    @default("FREE") // FREE, PRO, INSTITUTIONAL
+  callsCount Int       @default(0)
+  createdAt  DateTime  @default(now())
+  lastUsed   DateTime?
+}
+
+model PushToken {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id])
+  token     String   @unique
+  createdAt DateTime @default(now())
+}
+
+model LocalGroup {
+  id        Int           @id @default(autoincrement())
+  name      String        @unique
+  city      String
+  state     String
+  createdAt DateTime      @default(now())
+  members   GroupMember[]
+}
+
+model GroupMember {
+  id        Int        @id @default(autoincrement())
+  groupId   Int
+  group     LocalGroup @relation(fields: [groupId], references: [id])
+  userId    Int
+  user      User       @relation(fields: [userId], references: [id])
+  joinedAt  DateTime   @default(now())
+
+  @@unique([groupId, userId])
+}
+
+model PriceAlert {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id])
+  itemName  String
+  city      String
+  threshold Float
+  condition String   // "ABOVE" or "BELOW"
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
 }
